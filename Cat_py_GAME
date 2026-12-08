@@ -1,0 +1,150 @@
+import random
+import turtle
+
+# Set up the screen
+wn = turtle.Screen()
+wn.title("Cat Run")
+wn.setup(800, 500)
+wn.bgcolor("skyblue")
+wn.tracer(0)
+
+# Cat head shape with two pointy ears
+wn.register_shape("cat", ((-20, -15), (-20, 25), (-8, 12), (8, 12),
+                          (20, 25), (20, -15), (10, -20), (-10, -20)))
+
+
+# Make a new turtle with a shape and color
+def makeTurtle(shape, color, x, y):
+    t = turtle.Turtle()
+    t.shape(shape)
+    t.color(color)
+    t.penup()
+    t.goto(x, y)
+    return t
+
+
+# Draw the grass
+def drawGround():
+    g = makeTurtle("square", "green", 0, -200)
+    g.shapesize(4, 40)
+
+
+drawGround()
+cat = makeTurtle("cat", "orange", -300, -140)
+cat.tiltangle(90)
+
+# Make 3 enemy mice spread apart
+mice = []
+for i in range(3):
+    mouse = makeTurtle("circle", "gray", 100 + i * 350, -150)
+    mouse.shapesize(1, 1.5)
+    mice.append(mouse)
+
+# Make 3 cat treats
+treats = []
+for i in range(3):
+    treat = makeTurtle("triangle", "brown", 200 + i * 300, random.choice([-140, -60]))
+    treats.append(treat)
+writer = makeTurtle("square", "black", 0, 200)
+writer.hideturtle()
+
+score = 0
+lives = 3
+jump = 0
+speed = 6
+moving = 0
+
+
+def goLeft():
+    global moving
+    moving = -8
+
+
+def goRight():
+    global moving
+    moving = 8
+
+
+def stop():
+    global moving
+    moving = 0
+
+
+def jumpUp():
+    global jump
+    if cat.ycor() <= -140:
+        jump = 18
+
+
+# Show the score and lives
+def showScore(message):
+    writer.clear()
+    writer.write(message, align="center", font=("Arial", 20, "bold"))
+
+
+# Send a mouse behind the last mouse so there is room to jump
+def resetMouse(mouse):
+    farthest = max(m.xcor() for m in mice)
+    mouse.setx(max(420, farthest + random.randint(300, 450)))
+
+
+# Send a treat back to the right side
+def resetTreat(treat):
+    treat.goto(random.randint(420, 900), random.choice([-140, -60]))
+
+
+def gameLoop():
+    global score, lives, jump, speed
+
+    # Move the cat and keep it on the screen
+    x = cat.xcor() + moving
+    x = max(-370, min(370, x))
+
+    # Gravity
+    y = cat.ycor() + jump
+    jump -= 1
+    if y <= -140:
+        y = -140
+        jump = 0
+    cat.goto(x, y)
+
+    # Move the mice. Touching one costs a life
+    for mouse in mice:
+        mouse.setx(mouse.xcor() - speed)
+        if mouse.xcor() < -420:
+            resetMouse(mouse)
+        if abs(cat.xcor() - mouse.xcor()) < 35 and cat.ycor() - mouse.ycor() < 30:
+            lives -= 1
+            resetMouse(mouse)
+
+    # Move the treats. Touching one gives a point
+    for treat in treats:
+        treat.setx(treat.xcor() - speed)
+        if treat.xcor() < -420:
+            resetTreat(treat)
+        if cat.distance(treat) < 35:
+            score += 1
+            speed += 0.3
+            resetTreat(treat)
+
+    showScore("Treats: " + str(score) + " / 10    Lives: " + str(lives))
+    wn.update()
+
+    if score >= 10:
+        showScore("You win!")
+    elif lives <= 0:
+        showScore("Game over!")
+    else:
+        wn.ontimer(gameLoop, 30)
+
+
+# Keyboard controls
+wn.listen()
+wn.onkeypress(goLeft, "Left")
+wn.onkeypress(goRight, "Right")
+wn.onkeyrelease(stop, "Left")
+wn.onkeyrelease(stop, "Right")
+wn.onkeypress(jumpUp, "space")
+
+gameLoop()
+wn.mainloop()
